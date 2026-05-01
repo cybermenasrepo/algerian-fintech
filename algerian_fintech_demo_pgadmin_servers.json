@@ -1,0 +1,15 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "SELEK Cash Demo",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "selekcash",
+      "Username": "postgres",
+      "Password": "selekcash_dev",
+      "SSLMode": "prefer",
+      "SavePassword": true
+    }
+  }
+}

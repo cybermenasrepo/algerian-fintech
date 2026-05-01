@@ -1,0 +1,96 @@
+version: '3.9'
+
+# ─── SELEK Cash — Demo Environment ────────────────────────────────────────────
+# Spins up the full stack locally:
+#   postgres   → database on :5432
+#   redis      → cache/sessions on :6379
+#   api        → NestJS backend on :3000
+#   pgadmin    → DB browser on :5050  (optional, can be commented out)
+#
+# Usage:
+#   docker compose up -d          # start everything
+#   docker compose logs -f api    # watch backend logs
+#   docker compose down -v        # stop and wipe volumes
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── PostgreSQL ───────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: selekcash_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: selekcash
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: selekcash_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./seed.sql:/docker-entrypoint-initdb.d/seed.sql   # auto-runs on first boot
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d selekcash"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Redis ────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: selekcash_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── NestJS API ───────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.demo
+    container_name: selekcash_api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.demo
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../backend/src:/app/src   # live reload in demo
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── pgAdmin (optional DB browser) ────────────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: selekcash_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@selekcash.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./pgadmin_servers.json:/pgadmin4/servers.json   # auto-connect to postgres
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:
+  pgadmin_data:

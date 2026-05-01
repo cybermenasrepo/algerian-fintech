@@ -1,0 +1,20 @@
+# ─── SELEK Cash API — Demo Dockerfile ────────────────────────────────────────
+# Uses ts-node for hot reload. NOT for production.
+# ─────────────────────────────────────────────────────────────────────────────
+
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install dependencies first (cached layer)
+COPY package*.json ./
+RUN npm install
+
+# Copy source
+COPY . .
+
+# Expose API port
+EXPOSE 3000
+
+# Start with ts-node for live reload in demo
+CMD ["npx", "ts-node", "-r", "tsconfig-paths/register", "src/main.ts"]
